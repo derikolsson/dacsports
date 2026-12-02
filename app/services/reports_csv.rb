@@ -27,21 +27,23 @@ class ReportsCsv
       csv << [ "Sport", @query.sport ] if @query.sport
       csv << [ "Team", @team ] if @team
       csv << []
-      # Who played the video leads; visitors and visits count anyone who opened the page.
-      csv << [ "Viewers", @summary[:plays][:viewers] ]
+      # Viewing first, then reach: unique visitors and visits count anyone who opened
+      # the page, and play rate links the two.
+      csv << [ "Unique viewers", @summary[:plays][:viewers] ]
       csv << [ "Plays", @summary[:plays][:plays] ]
-      csv << [ "Visitors", @summary[:total][:users] ]
+      csv << [ "Watch hours", @summary[:watch][:hours].round(1) ]
+      csv << [ "Unique visitors", @summary[:total][:users] ]
       csv << [ "Visits", @summary[:total][:views] ]
+      csv << [ "Play rate", percent(@summary[:plays][:pct]) ]
       ReportsQuery::EVENT_COLUMNS.each do |key, label|
-        csv << [ "#{label} visitors", @summary[key.to_sym][:users] ]
+        csv << [ "#{label} unique visitors", @summary[key.to_sym][:users] ]
         csv << [ "#{label} visits", @summary[key.to_sym][:views] ]
       end
-      csv << [ "Watch hours", @summary[:watch][:hours].round(1) ]
       csv << [ "Watch time counted from", @summary[:watch][:since] ] if @summary[:watch][:since]&.after?(@query.start_date.to_date)
       csv << [ "Play tracking counted from", play_since ] if play_since&.after?(@query.start_date.to_date)
       csv << []
       if @site_stats.present?
-        csv << [ "Site", "Live visitors", "Live visits", "VOD visitors", "VOD visits", "Share of visits" ]
+        csv << [ "Site", "Live unique visitors", "Live visits", "VOD unique visitors", "VOD visits", "Share of visits" ]
         @site_stats.each { |site| csv << site.values_at(:label, :live_users, :live_views, :vod_users, :vod_views).push("#{site[:share]}%") }
         csv << []
       end
@@ -53,9 +55,11 @@ class ReportsCsv
   private
 
   def event_header
-    [ "Event", "Aired (Central)", "Sport", "Viewers", "Watch hours", "Peak live", "Visits", "Play rate" ] +
-      ReportsQuery::EVENT_COLUMNS.values.flat_map { |label| [ "#{label} visitors", "#{label} visits" ] }
+    [ "Event", "Aired (Central)", "Sport", "Unique viewers", "Plays", "Watch hours", "Peak live", "Unique visitors", "Visits", "Play rate" ] +
+      ReportsQuery::EVENT_COLUMNS.values.flat_map { |label| [ "#{label} unique visitors", "#{label} visits" ] }
   end
+
+  def percent(value) = value && "#{value}%"
 
   def play_since
     return @play_since if defined?(@play_since)
@@ -64,8 +68,9 @@ class ReportsCsv
   end
 
   def event_row(row)
-    [ row["title"], row["start_at"]&.in_time_zone("America/Chicago")&.strftime("%Y-%m-%d %H:%M"), row["sport"], row["watched_viewers"],
-      (row["watch_minutes"].to_f / 60).round(1), row["live_peak"].to_i, row["total_views"], row["play_rate"] && "#{row["play_rate"]}%" ] +
+    [ row["title"], row["start_at"]&.in_time_zone("America/Chicago")&.strftime("%Y-%m-%d %H:%M"), row["sport"],
+      row["watched_viewers"], row["plays"], (row["watch_minutes"].to_f / 60).round(1), row["live_peak"].to_i,
+      row["visitors"], row["total_views"], percent(row["play_rate"]) ] +
       ReportsQuery::EVENT_COLUMNS.keys.flat_map { |key| [ row["#{key}_viewers"].to_i, row["#{key}_views"].to_i ] }
   end
 end

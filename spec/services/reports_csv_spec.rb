@@ -24,9 +24,9 @@ RSpec.describe ReportsCsv do
   end
 
   it 'includes the summary and one row per event' do
-    expect(rows).to include([ "VOD visitors", "1" ], [ "VOD visits", "1" ], [ "Visitors", "1" ], [ "Visits", "1" ])
+    expect(rows).to include([ "VOD unique visitors", "1" ], [ "VOD visits", "1" ], [ "Unique visitors", "1" ], [ "Visits", "1" ])
     expect(rows.last).to eq([ "Spring Final", event.start_at.in_time_zone("America/Chicago").strftime("%Y-%m-%d %H:%M"),
-                              "Women's Soccer", nil, "0.5", "0", "1", nil, "0", "0", "1", "1" ])
+                              "Women's Soccer", nil, nil, "0.5", "0", "1", "1", nil, "0", "0", "1", "1" ])
   end
 
   it 'leaves out the play tracking note when every view in the window was tracked' do
@@ -40,8 +40,8 @@ RSpec.describe ReportsCsv do
 
     it 'leads with who watched and says when tracking began' do
       expect(rows).to include([ "Play tracking counted from", 1.day.ago.to_date.to_s ],
-                              [ "Viewers", "1" ], [ "Plays", "1" ])
-      expect(rows.last.values_at(3, 7)).to eq([ "1", "50%" ])
+                              [ "Unique viewers", "1" ], [ "Plays", "1" ], [ "Play rate", "50%" ])
+      expect(rows.last.values_at(3, 4, 9)).to eq([ "1", "1", "50%" ])
     end
   end
 
@@ -52,7 +52,7 @@ RSpec.describe ReportsCsv do
     end
 
     it 'splits the figures by site before the events' do
-      expect(rows).to include([ "Site", "Live visitors", "Live visits", "VOD visitors", "VOD visits", "Share of visits" ],
+      expect(rows).to include([ "Site", "Live unique visitors", "Live visits", "VOD unique visitors", "VOD visits", "Share of visits" ],
                               [ "dacsports.net", "0", "0", "1", "1", "100.0%" ])
       expect(rows.last.first).to eq("Spring Final")
     end

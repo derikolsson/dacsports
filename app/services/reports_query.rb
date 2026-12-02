@@ -150,6 +150,7 @@ class ReportsQuery
         COUNT(*) FILTER (WHERE ev.event_status = 'live') AS live_views,
         COUNT(DISTINCT CASE WHEN ev.event_status = 'vod' THEN s.visitor_id END) AS vod_viewers,
         COUNT(*) FILTER (WHERE ev.event_status = 'vod') AS vod_views,
+        COUNT(DISTINCT s.visitor_id) AS visitors,
         COUNT(DISTINCT CASE WHEN ev.first_played_at IS NOT NULL THEN s.visitor_id END) AS watched_viewers,
         COUNT(ev.first_played_at) AS plays,
         COUNT(ev.id) FILTER (WHERE ev.created_at >= :play_since) AS play_tracked_views
@@ -179,7 +180,7 @@ class ReportsQuery
       # play figures are left unknown rather than reading as nobody watching.
       tracked = row["play_tracked_views"].to_i
       row["play_rate"] = tracked.positive? ? (row["plays"].to_i * 100.0 / tracked).round : nil
-      row["watched_viewers"] = nil unless tracked.positive?
+      row["watched_viewers"] = row["plays"] = nil unless tracked.positive?
     end
   end
 

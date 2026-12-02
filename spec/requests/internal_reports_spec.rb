@@ -171,7 +171,7 @@ RSpec.describe "Internal::Reports", type: :request do
     get internal_reports_path(format: :csv, source: "all")
 
     rows = CSV.parse(response.body)
-    expect(rows).to include([ "Audience", "All sources" ], [ "Visitors", "2" ], [ "Visits", "2" ])
+    expect(rows).to include([ "Audience", "All sources" ], [ "Unique visitors", "2" ], [ "Visits", "2" ])
     expect(rows.map(&:first)).to include("dacsports.net", "https://northlake.example.edu")
     expect(response.headers["Content-Disposition"]).to include("all-sources.csv")
   end
