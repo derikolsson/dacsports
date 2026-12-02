@@ -23,6 +23,15 @@ class ReportsQuery
   # server's first sighting.
   VISIT_START = "COALESCE(%{table}.started_at, %{table}.created_at)".freeze
 
+  # Four terms, counted the same way everywhere:
+  #
+  #   visitors  unique browsers that opened an event (sessions.visitor_id)
+  #   visits    one browser opening one event: one event_visits row
+  #   viewers   unique browsers that played the video
+  #   plays     visits where the video played
+  #
+  # The hashes keep their older names: :users are visitors, :views are visits.
+
   # sport and team_id optionally narrow every figure to that sport's or team's events.
   def initialize(start_date:, end_date:, source: ON_SITE, sport: nil, team_id: nil)
     @start_date = start_date.beginning_of_day
@@ -41,8 +50,8 @@ class ReportsQuery
   # Stands in for "no play tracking yet" in SQL, so no visit qualifies.
   NEVER = Time.utc(9999, 1, 1)
 
-  # Per-event column groups: each key has "<key>_viewers" and "<key>_views" in
-  # per_event_stats rows.
+  # Per-event column groups: each key has "<key>_viewers" (visitors) and "<key>_views"
+  # (visits) in per_event_stats rows.
   EVENT_COLUMNS = { "live" => "Live", "vod" => "VOD" }.freeze
 
   # The "All Time" preset starts here; nothing before it can be compared against.
@@ -94,21 +103,21 @@ class ReportsQuery
     {
       total: {
         users: scoped_visits.distinct.count("sessions.visitor_id"),
-        views: scoped_visits.distinct.count("event_visits.session_id")
+        views: scoped_visits.count
       },
       watch: watch_time,
       plays: play_rate,
       live: {
         users: live_stats.distinct.count("sessions.visitor_id"),
-        views: live_stats.distinct.count("event_visits.session_id")
+        views: live_stats.count
       },
       vod: {
         users: vod_stats.distinct.count("sessions.visitor_id"),
-        views: vod_stats.distinct.count("event_visits.session_id")
+        views: vod_stats.count
       },
       vod_30d: {
         users: vod_30d_stats.distinct.count("sessions.visitor_id"),
-        views: vod_30d_stats.distinct.count("event_visits.session_id")
+        views: vod_30d_stats.count
       }
     }
   end
@@ -116,8 +125,7 @@ class ReportsQuery
   def device_breakdown
     raw_counts = scoped_visits
       .group("sessions.device_type", "event_visits.event_status")
-      .distinct
-      .count("event_visits.session_id")
+      .count
 
     calculate_percentages(raw_counts, method(:normalize_device_type))
   end
@@ -125,8 +133,7 @@ class ReportsQuery
   def os_breakdown
     raw_counts = scoped_visits
       .group("sessions.os_name", "event_visits.event_status")
-      .distinct
-      .count("event_visits.session_id")
+      .count
 
     calculate_percentages(raw_counts, method(:normalize_os_name))
   end
@@ -140,9 +147,9 @@ class ReportsQuery
         e.start_at,
         e.sport,
         COUNT(DISTINCT CASE WHEN ev.event_status = 'live' THEN s.visitor_id END) AS live_viewers,
-        COUNT(DISTINCT CASE WHEN ev.event_status = 'live' THEN ev.session_id END) AS live_views,
+        COUNT(*) FILTER (WHERE ev.event_status = 'live') AS live_views,
         COUNT(DISTINCT CASE WHEN ev.event_status = 'vod' THEN s.visitor_id END) AS vod_viewers,
-        COUNT(DISTINCT CASE WHEN ev.event_status = 'vod' THEN ev.session_id END) AS vod_views,
+        COUNT(*) FILTER (WHERE ev.event_status = 'vod') AS vod_views,
         COUNT(DISTINCT CASE WHEN ev.first_played_at IS NOT NULL THEN s.visitor_id END) AS watched_viewers,
         COUNT(ev.first_played_at) AS plays,
         COUNT(ev.id) FILTER (WHERE ev.created_at >= :play_since) AS play_tracked_views
@@ -195,7 +202,7 @@ class ReportsQuery
       .map { |code, views, ms| { country: code, views: views, watch_minutes: ms / 60_000.0 } }
   end
 
-  # Unique viewers per day (per week for long periods), split live and VOD, bucketed by
+  # Unique visitors per day (per week for long periods), split live and VOD, bucketed by
   # when the viewing happened.
   #
   #   { interval: "day", dates: [Date, ...], live: [Integer, ...], vod: [Integer, ...] }
@@ -231,21 +238,21 @@ class ReportsQuery
     }
   end
 
-  # One row per site, biggest first, with its share of the audience's views. Only
+  # One row per site, biggest first, with its share of the audience's visits. Only
   # meaningful for a combined audience; each site is its own row because a viewer
   # can't be recognised from one site to the next.
   def per_partner_stats
     rows = scoped_visits
       .group("event_visits.source")
-      .order(Arel.sql("COUNT(DISTINCT event_visits.session_id) DESC"))
+      .order(Arel.sql("COUNT(*) DESC"))
       .pluck(
         "event_visits.source",
         Arel.sql("MAX(event_visits.referrer_origin)"),
         Arel.sql("COUNT(DISTINCT CASE WHEN event_visits.event_status = 'live' THEN sessions.visitor_id END)"),
-        Arel.sql("COUNT(DISTINCT CASE WHEN event_visits.event_status = 'live' THEN event_visits.session_id END)"),
+        Arel.sql("COUNT(*) FILTER (WHERE event_visits.event_status = 'live')"),
         Arel.sql("COUNT(DISTINCT CASE WHEN event_visits.event_status = 'vod' THEN sessions.visitor_id END)"),
-        Arel.sql("COUNT(DISTINCT CASE WHEN event_visits.event_status = 'vod' THEN event_visits.session_id END)"),
-        Arel.sql("COUNT(DISTINCT event_visits.session_id)")
+        Arel.sql("COUNT(*) FILTER (WHERE event_visits.event_status = 'vod')"),
+        Arel.sql("COUNT(*)")
       )
 
     total_views = rows.sum(&:last)
@@ -258,20 +265,19 @@ class ReportsQuery
     end
   end
 
-  # Partner pages that embed views happened on, most viewed first:
+  # Partner pages that embed visits happened on, most visited first:
   # [{ url:, title:, views: }]. Visits from before pages were recorded are left out.
   def top_pages(limit: 10)
     scoped_visits
       .where.not(page_url: nil)
       .group("event_visits.page_url")
-      .order(Arel.sql("COUNT(DISTINCT event_visits.session_id) DESC"))
+      .order(Arel.sql("COUNT(*) DESC"))
       .limit(limit)
-      .pluck("event_visits.page_url", Arel.sql("MAX(event_visits.page_title)"),
-             Arel.sql("COUNT(DISTINCT event_visits.session_id)"))
+      .pluck("event_visits.page_url", Arel.sql("MAX(event_visits.page_title)"), Arel.sql("COUNT(*)"))
       .map { |url, title, views| { url: url, title: title, views: views } }
   end
 
-  # What sent viewers, most views first: [{ source:, campaign:, views: }]. A UTM source
+  # What sent visitors, most visits first: [{ source:, campaign:, views: }]. A UTM source
   # wins over the referring site when both are known.
   #
   # On-site, that's how the session arrived; on partner sites, how the viewer reached
@@ -288,9 +294,9 @@ class ReportsQuery
     scoped_visits
       .where(recorded)
       .group(Arel.sql(label), Arel.sql(campaign))
-      .order(Arel.sql("COUNT(DISTINCT event_visits.session_id) DESC"))
+      .order(Arel.sql("COUNT(*) DESC"))
       .limit(limit)
-      .pluck(Arel.sql(label), Arel.sql(campaign), Arel.sql("COUNT(DISTINCT event_visits.session_id)"))
+      .pluck(Arel.sql(label), Arel.sql(campaign), Arel.sql("COUNT(*)"))
       .map { |name, campaign, views| { source: name, campaign: campaign, views: views } }
   end
 

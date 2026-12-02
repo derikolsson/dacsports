@@ -1,10 +1,10 @@
-<%# Unique viewers over time, live vs VOD, from ReportsQuery#daily_series. %>
+<%# Unique visitors over time, live vs VOD, from ReportsQuery#daily_series. %>
 <% label_format = series[:interval] == "week" ? "Week of %b %-d" : "%b %-d" %>
 <% labels = series[:dates].map { |d| d.strftime(label_format) } %>
 <div class="card mb-4">
   <div class="card-header d-flex justify-content-between align-items-baseline">
     <h5 class="mb-0"><%= title %></h5>
-    <small class="text-muted">Unique viewers per <%= series[:interval] %></small>
+    <small class="text-muted">Unique visitors per <%= series[:interval] %></small>
   </div>
   <div class="card-body">
     <div style="height: 240px"

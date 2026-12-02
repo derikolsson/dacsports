@@ -75,28 +75,28 @@
 
 <%= render "audience_banner" %>
 
-<%= render "internal/shared/viewers_trend", series: @trend, title: "Viewers over Time" %>
+<%= render "internal/shared/viewers_trend", series: @trend, title: "Visitors over Time" %>
 
 <% play_since = @summary[:plays][:since] %>
 <% if play_since && @start_date.to_date < play_since %>
   <div class="alert alert-warning small" role="note">
     <strong>Plays are only counted from <%= play_since.strftime("%b %-d, %Y") %>.</strong>
-    This period starts earlier, so Watched, Play Rate and the per-event play figures leave out the viewing before then.
-    Views and users cover the whole period.
+    This period starts earlier, so Viewers, Plays and Play Rate leave out the viewing before then.
+    Visitors and visits cover the whole period.
   </div>
 <% end %>
 
 <h4 class="mb-1">Summary</h4>
 <p class="text-muted small mb-3">
-  Users are unique browsers on each site, so one person on a phone and a laptop counts twice, and partner sites can't be matched with each other.
-  A view is one viewing session; a session ends after 10 minutes away.
+  Viewers played the video; visitors opened an event. Both are unique browsers on each site, so one person on a phone and a laptop counts twice.
+  A visit is one browser opening one event; coming back after 10 minutes away is a new visit. A play is a visit where the video played.
 </p>
 <div class="row mb-4">
   <div class="col-md-4">
     <div class="card border-primary">
       <div class="card-body">
-        <h5 class="card-title mb-0">Watched</h5>
-        <small class="text-muted d-block mb-2">Unique browsers that pressed play, live or replay.</small>
+        <h5 class="card-title mb-0">Viewers</h5>
+        <small class="text-muted d-block mb-2">Unique browsers that played the video, live or replay.</small>
         <% if play_since %>
           <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:plays][:viewers]) %></p>
           <%# A previous period from before play tracking would read as growth. %>
@@ -112,7 +112,7 @@
   <div class="col-md-4">
     <div class="card">
       <div class="card-body">
-        <h5 class="card-title mb-0">Total Users</h5>
+        <h5 class="card-title mb-0">Visitors</h5>
         <small class="text-muted d-block mb-2">Unique browsers that opened any event, live or replay.</small>
         <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:total][:users]) %></p>
         <%= period_change(@summary[:total][:users], @previous_summary&.dig(:total, :users)) %>
@@ -122,8 +122,8 @@
   <div class="col-md-4">
     <div class="card">
       <div class="card-body">
-        <h5 class="card-title mb-0">Total Views</h5>
-        <small class="text-muted d-block mb-2">Viewing sessions of any event, live or replay.</small>
+        <h5 class="card-title mb-0">Visits</h5>
+        <small class="text-muted d-block mb-2">Times an event was opened, live or replay.</small>
         <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:total][:views]) %></p>
         <%= period_change(@summary[:total][:views], @previous_summary&.dig(:total, :views)) %>
       </div>
@@ -135,8 +135,8 @@
   <div class="col-md-3">
     <div class="card">
       <div class="card-body">
-        <h5 class="card-title mb-0">Live Users</h5>
-        <small class="text-muted d-block mb-2">Unique browsers that watched live.</small>
+        <h5 class="card-title mb-0">Live Visitors</h5>
+        <small class="text-muted d-block mb-2">Unique browsers that opened a live event.</small>
         <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:live][:users]) %></p>
         <%= period_change(@summary[:live][:users], @previous_summary&.dig(:live, :users)) %>
       </div>
@@ -145,8 +145,8 @@
   <div class="col-md-3">
     <div class="card">
       <div class="card-body">
-        <h5 class="card-title mb-0">Live Views</h5>
-        <small class="text-muted d-block mb-2">Viewing sessions of live events.</small>
+        <h5 class="card-title mb-0">Live Visits</h5>
+        <small class="text-muted d-block mb-2">Times a live event was opened.</small>
         <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:live][:views]) %></p>
         <%= period_change(@summary[:live][:views], @previous_summary&.dig(:live, :views)) %>
         <% peak = @event_stats.max_by { |e| e["live_peak"] } %>
@@ -159,8 +159,8 @@
   <div class="col-md-3">
     <div class="card">
       <div class="card-body">
-        <h5 class="card-title mb-0">VOD Users</h5>
-        <small class="text-muted d-block mb-2">Unique browsers that watched a replay.</small>
+        <h5 class="card-title mb-0">VOD Visitors</h5>
+        <small class="text-muted d-block mb-2">Unique browsers that opened a replay.</small>
         <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:vod][:users]) %></p>
         <%= period_change(@summary[:vod][:users], @previous_summary&.dig(:vod, :users)) %>
         <small class="text-muted"><%= number_with_delimiter(@summary[:vod_30d][:users]) %> within 30 days of the event</small>
@@ -170,8 +170,8 @@
   <div class="col-md-3">
     <div class="card">
       <div class="card-body">
-        <h5 class="card-title mb-0">VOD Views</h5>
-        <small class="text-muted d-block mb-2">Viewing sessions of replays.</small>
+        <h5 class="card-title mb-0">VOD Visits</h5>
+        <small class="text-muted d-block mb-2">Times a replay was opened.</small>
         <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:vod][:views]) %></p>
         <%= period_change(@summary[:vod][:views], @previous_summary&.dig(:vod, :views)) %>
         <small class="text-muted"><%= number_with_delimiter(@summary[:vod_30d][:views]) %> within 30 days of the event</small>
@@ -193,7 +193,7 @@
           <p class="display-6 mb-1"><%= number_with_delimiter(hours.(@summary)) %> hours</p>
           <%# A previous period from before Mux Data starts would read as growth. %>
           <%= period_change(hours.(@summary), hours.(@previous_summary)) if previous && watch[:since] <= previous.start_date.to_date %>
-          <small class="text-muted d-block"><%= number_with_delimiter(watch[:live_hours].round(1)) %> live · <%= number_with_delimiter(watch[:vod_hours].round(1)) %> VOD · <%= watch[:per_view_minutes] %> minutes per view</small>
+          <small class="text-muted d-block"><%= number_with_delimiter(watch[:live_hours].round(1)) %> live · <%= number_with_delimiter(watch[:vod_hours].round(1)) %> VOD · <%= watch[:per_view_minutes] %> minutes per play</small>
           <% if watch[:since] > @start_date.to_date %>
             <small class="text-muted d-block">Counted from <%= watch[:since].strftime("%b %-d, %Y") %>, the earliest Mux Data we have.</small>
           <% end %>
@@ -208,14 +208,14 @@
     <div class="card">
       <div class="card-body">
         <h5 class="card-title mb-0">Play Rate</h5>
-        <small class="text-muted d-block mb-2">Views where the video actually played, rather than the page just being open.</small>
+        <small class="text-muted d-block mb-2">Visits where the video played, rather than the page just being open.</small>
         <% plays = @summary[:plays] %>
         <% if plays[:pct] %>
           <p class="display-6 mb-1"><%= plays[:pct] %>%</p>
-          <small class="text-muted d-block"><%= number_with_delimiter(plays[:plays]) %> of <%= number_with_delimiter(plays[:views]) %> views since play tracking began <%= plays[:since].strftime("%b %-d, %Y") %></small>
+          <small class="text-muted d-block"><%= number_with_delimiter(plays[:plays]) %> plays of <%= number_with_delimiter(plays[:views]) %> visits since play tracking began <%= plays[:since].strftime("%b %-d, %Y") %></small>
         <% else %>
           <p class="display-6 mb-1 text-muted">—</p>
-          <small class="text-muted d-block"><%= plays[:since] ? "No views in this period since play tracking began." : "Play tracking hasn't recorded a play yet." %></small>
+          <small class="text-muted d-block"><%= plays[:since] ? "No visits in this period since play tracking began." : "Play tracking hasn't recorded a play yet." %></small>
         <% end %>
       </div>
     </div>
@@ -293,11 +293,11 @@
             <thead>
               <tr>
                 <th><%= @query.all_sources? ? "Site" : "Partner site" %></th>
-                <th class="text-end">Live users</th>
-                <th class="text-end">Live views</th>
-                <th class="text-end">VOD users</th>
-                <th class="text-end">VOD views</th>
-                <th class="text-end">Share of views</th>
+                <th class="text-end">Live visitors</th>
+                <th class="text-end">Live visits</th>
+                <th class="text-end">VOD visitors</th>
+                <th class="text-end">VOD visits</th>
+                <th class="text-end">Share of visits</th>
               </tr>
             </thead>
             <tbody>
@@ -326,9 +326,9 @@
   <div class="card-body">
     <p class="text-muted small">
       <%= case @source
-          when ReportsQuery::ON_SITE then "Where viewers came from when they arrived on dacsports.net."
-          when ReportsQuery::ALL_SOURCES then "Where viewers came from when they arrived on dacsports.net or the partner page."
-          else "Where viewers came from when they arrived on the partner page."
+          when ReportsQuery::ON_SITE then "Where visitors came from when they arrived on dacsports.net."
+          when ReportsQuery::ALL_SOURCES then "Where visitors came from when they arrived on dacsports.net or the partner page."
+          else "Where visitors came from when they arrived on the partner page."
           end %>
       A UTM source is shown when the link had one; otherwise the referring site.
     </p>
@@ -336,7 +336,7 @@
       <p class="text-muted mb-0">No traffic sources recorded in the selected period.</p>
     <% else %>
       <table class="table table-sm table-hover mb-0">
-        <thead><tr><th>Source</th><th>Campaign</th><th class="text-end">Views</th></tr></thead>
+        <thead><tr><th>Source</th><th>Campaign</th><th class="text-end">Visits</th></tr></thead>
         <tbody>
           <% @traffic_sources.each do |row| %>
             <tr>
@@ -357,12 +357,12 @@
       <h5 class="mb-0">Top Countries</h5>
     </div>
     <div class="card-body">
-      <p class="text-muted small">Where viewers watched from, by Mux Data views.</p>
+      <p class="text-muted small">Where viewers watched from, by Mux Data plays.</p>
       <% if @top_countries.empty? %>
-        <p class="text-muted mb-0">No Mux Data views in the selected period.</p>
+        <p class="text-muted mb-0">No Mux Data plays in the selected period.</p>
       <% else %>
         <table class="table table-sm table-hover mb-0">
-          <thead><tr><th>Country</th><th class="text-end">Views</th><th class="text-end">Watch hours</th></tr></thead>
+          <thead><tr><th>Country</th><th class="text-end">Plays</th><th class="text-end">Watch hours</th></tr></thead>
           <tbody>
             <% @top_countries.each do |row| %>
               <tr>
@@ -388,7 +388,7 @@
         <p class="text-muted mb-0">No partner pages recorded in the selected period.</p>
       <% else %>
         <table class="table table-sm table-hover mb-0">
-          <thead><tr><th>Page</th><th class="text-end">Views</th></tr></thead>
+          <thead><tr><th>Page</th><th class="text-end">Visits</th></tr></thead>
           <tbody>
             <% @top_pages.each do |page| %>
               <tr>
@@ -427,19 +427,19 @@
           <thead>
             <tr>
               <th rowspan="2" class="align-bottom"><%= event_sort_link "Event", "title" %> <small class="fw-normal">· <%= event_sort_link "Aired", "start_at" %></small></th>
-              <th rowspan="2" class="align-bottom text-end" title="Unique browsers that pressed play, live or replay"><%= event_sort_link "Watched", "watched_viewers" %></th>
+              <th rowspan="2" class="align-bottom text-end" title="Unique browsers that played the video, live or replay"><%= event_sort_link "Viewers", "watched_viewers" %></th>
               <th rowspan="2" class="align-bottom text-end" title="How long the video played, from Mux Data"><%= event_sort_link "Watch hours", "watch_minutes" %></th>
               <th rowspan="2" class="align-bottom text-end" title="Most people watching live at the same moment"><%= event_sort_link "Peak live", "live_peak" %></th>
-              <th rowspan="2" class="align-bottom text-end" title="Live and replay views together"><%= event_sort_link "Total views", "total_views" %></th>
-              <th rowspan="2" class="align-bottom text-end" title="Views where the video actually played, since play tracking began"><%= event_sort_link "Play rate", "play_rate" %></th>
+              <th rowspan="2" class="align-bottom text-end" title="Live and replay visits together"><%= event_sort_link "Visits", "total_views" %></th>
+              <th rowspan="2" class="align-bottom text-end" title="Visits where the video played, since play tracking began"><%= event_sort_link "Play rate", "play_rate" %></th>
               <% columns.each do |label, css, _, _| %>
                 <th colspan="2" class="text-center <%= css %> group-start"><%= label %></th>
               <% end %>
             </tr>
             <tr>
               <% columns.each do |_, css, viewers, views| %>
-                <th class="text-end <%= css %> group-start"><%= event_sort_link "Viewers", viewers %></th>
-                <th class="text-end <%= css %>"><%= event_sort_link "Views", views %></th>
+                <th class="text-end <%= css %> group-start"><%= event_sort_link "Visitors", viewers %></th>
+                <th class="text-end <%= css %>"><%= event_sort_link "Visits", views %></th>
               <% end %>
             </tr>
           </thead>
@@ -483,7 +483,7 @@
         </table>
       </div>
       <p class="text-muted small mt-2 mb-0">
-        Views and watch hours add each event's figures together. Viewer totals count each person once, as in the Summary, so they're lower than adding up the rows.
+        Visits and watch hours add up across events. Viewer and visitor totals count each browser once, as in the Summary, so they're lower than adding up the rows.
       </p>
     <% end %>
   </div>

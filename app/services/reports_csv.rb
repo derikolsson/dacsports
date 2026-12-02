@@ -27,18 +27,21 @@ class ReportsCsv
       csv << [ "Sport", @query.sport ] if @query.sport
       csv << [ "Team", @team ] if @team
       csv << []
-      csv << [ "", "Users", "Views" ]
-      # Reach that actually watched leads; the rest count anyone who opened the page.
-      csv << [ "Watched (pressed play)", @summary[:plays][:viewers], @summary[:plays][:plays] ]
-      csv << [ "Live", @summary[:live][:users], @summary[:live][:views] ]
-      csv << [ "VOD", @summary[:vod][:users], @summary[:vod][:views] ]
-      csv << [ "Total", @summary[:total][:users], @summary[:total][:views] ]
-      csv << [ "Watch hours (Mux Data)", @summary[:watch][:hours].round(1) ]
+      # Who played the video leads; visitors and visits count anyone who opened the page.
+      csv << [ "Viewers", @summary[:plays][:viewers] ]
+      csv << [ "Plays", @summary[:plays][:plays] ]
+      csv << [ "Visitors", @summary[:total][:users] ]
+      csv << [ "Visits", @summary[:total][:views] ]
+      ReportsQuery::EVENT_COLUMNS.each do |key, label|
+        csv << [ "#{label} visitors", @summary[key.to_sym][:users] ]
+        csv << [ "#{label} visits", @summary[key.to_sym][:views] ]
+      end
+      csv << [ "Watch hours", @summary[:watch][:hours].round(1) ]
       csv << [ "Watch time counted from", @summary[:watch][:since] ] if @summary[:watch][:since]&.after?(@query.start_date.to_date)
       csv << [ "Play tracking counted from", play_since ] if play_since&.after?(@query.start_date.to_date)
       csv << []
       if @site_stats.present?
-        csv << [ "Site", "Live users", "Live views", "VOD users", "VOD views", "Share of views" ]
+        csv << [ "Site", "Live visitors", "Live visits", "VOD visitors", "VOD visits", "Share of visits" ]
         @site_stats.each { |site| csv << site.values_at(:label, :live_users, :live_views, :vod_users, :vod_views).push("#{site[:share]}%") }
         csv << []
       end
@@ -50,8 +53,8 @@ class ReportsCsv
   private
 
   def event_header
-    [ "Event", "Aired (Central)", "Sport", "Viewers who watched", "Watch hours", "Peak live (at once)", "Total views", "Play rate" ] +
-      ReportsQuery::EVENT_COLUMNS.values.flat_map { |label| [ "#{label} viewers", "#{label} views" ] }
+    [ "Event", "Aired (Central)", "Sport", "Viewers", "Watch hours", "Peak live", "Visits", "Play rate" ] +
+      ReportsQuery::EVENT_COLUMNS.values.flat_map { |label| [ "#{label} visitors", "#{label} visits" ] }
   end
 
   def play_since

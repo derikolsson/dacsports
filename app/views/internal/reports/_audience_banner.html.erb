@@ -6,15 +6,15 @@
     Showing <strong>all sources</strong>: dacsports.net and every partner site combined.
     <span class="text-muted">
       A viewer counts once on each site they watched on &mdash; browsers keep each site's
-      storage separate, so the same person cannot be recognised across sites. Treat the
-      combined total as views, not people.
+      storage separate, so the same person cannot be recognised across sites. Visitors
+      overstate people; visits add up exactly.
     </span>
   <% elsif @source == ReportsQuery::ALL_PARTNERS %>
     Showing <strong>all partner sites</strong> combined.
     <span class="text-muted">
       A viewer watching on two different partner sites counts once on each &mdash; browsers
       keep each site's storage separate, so the same person cannot be recognised across
-      properties. Treat the combined total as views, not people.
+      properties. Visitors overstate people; visits add up exactly.
     </span>
   <% else %>
     Showing <strong><%= @audience_label %></strong> only.

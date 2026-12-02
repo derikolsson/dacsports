@@ -74,6 +74,16 @@ RSpec.describe ReportsQuery do
     end
   end
 
+  # A visit is one browser opening one event, so the summary adds up to the events.
+  it 'counts a session that opened two events as two visits' do
+    other = create(:event, :replay_available, start_at: 3.days.ago)
+    create(:event_visit, :vod, event: other, session: on_site_visit.session, started_at: 1.day.ago)
+
+    report = described_class.new(**range)
+    expect(report.summary_stats[:total]).to eq(users: 1, views: 2)
+    expect(report.per_event_stats.sum { |row| row["total_views"] }).to eq(2)
+  end
+
   describe 'scoped to all sources' do
     subject(:report) { described_class.new(**range, source: described_class::ALL_SOURCES) }
 

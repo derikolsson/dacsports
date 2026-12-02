@@ -157,10 +157,10 @@ RSpec.describe "Internal::Reports", type: :request do
     create(:event_visit, :vod, :embedded, event: event, started_at: 1.day.ago)
 
     get internal_reports_path(format: :csv)
-    expect(CSV.parse(response.body)).to include([ "Audience", "All sources" ], [ "Total", "2", "2" ])
+    expect(CSV.parse(response.body)).to include([ "Audience", "All sources" ], [ "Visits", "2" ])
 
     get internal_reports_path(format: :csv, source: "dsn")
-    expect(CSV.parse(response.body)).to include([ "Audience", "dacsports.net" ], [ "Total", "1", "1" ])
+    expect(CSV.parse(response.body)).to include([ "Audience", "dacsports.net" ], [ "Visits", "1" ])
   end
 
   it "exports every source together, split by site" do
@@ -171,7 +171,7 @@ RSpec.describe "Internal::Reports", type: :request do
     get internal_reports_path(format: :csv, source: "all")
 
     rows = CSV.parse(response.body)
-    expect(rows).to include([ "Audience", "All sources" ], [ "Total", "2", "2" ])
+    expect(rows).to include([ "Audience", "All sources" ], [ "Visitors", "2" ], [ "Visits", "2" ])
     expect(rows.map(&:first)).to include("dacsports.net", "https://northlake.example.edu")
     expect(response.headers["Content-Disposition"]).to include("all-sources.csv")
   end
