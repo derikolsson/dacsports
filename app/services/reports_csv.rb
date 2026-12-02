@@ -26,10 +26,11 @@ class ReportsCsv
       csv << [ "Team", @team ] if @team
       csv << []
       csv << [ "", "Users", "Views" ]
+      # Reach that actually watched leads; the rest count anyone who opened the page.
+      csv << [ "Watched (pressed play)", @summary[:plays][:viewers], @summary[:plays][:plays] ]
       csv << [ "Live", @summary[:live][:users], @summary[:live][:views] ]
       csv << [ "VOD", @summary[:vod][:users], @summary[:vod][:views] ]
-      # Views add up across live and VOD; users don't (one person can do both).
-      csv << [ "Total", "", @summary[:live][:views] + @summary[:vod][:views] ]
+      csv << [ "Total", @summary[:total][:users], @summary[:total][:views] ]
       csv << [ "Watch hours (Mux Data)", @summary[:watch][:hours].round(1) ]
       csv << [ "Watch time counted from", @summary[:watch][:since] ] if @summary[:watch][:since]&.after?(@query.start_date.to_date)
       csv << [ "Play tracking counted from", play_since ] if play_since&.after?(@query.start_date.to_date)
@@ -42,7 +43,7 @@ class ReportsCsv
   private
 
   def event_header
-    [ "Event", "Aired (Central)", "Sport", "Total views", "Peak live (at once)", "Watch hours", "Play rate" ] +
+    [ "Event", "Aired (Central)", "Sport", "Viewers who watched", "Watch hours", "Peak live (at once)", "Total views", "Play rate" ] +
       ReportsQuery::EVENT_COLUMNS.values.flat_map { |label| [ "#{label} viewers", "#{label} views" ] }
   end
 
@@ -59,8 +60,15 @@ class ReportsCsv
     "#{(row["plays"].to_i * 100.0 / tracked).round}%" if tracked.positive?
   end
 
+  # Distinct visitors who pressed play. Blank, like the play rate, when no view in the
+  # window could record a play.
+  def watched_viewers(row)
+    row["watched_viewers"].to_i if row["play_tracked_views"].to_i.positive?
+  end
+
   def event_row(row)
-    [ row["title"], row["start_at"]&.in_time_zone("America/Chicago")&.strftime("%Y-%m-%d %H:%M"), row["sport"], row["live_views"].to_i + row["vod_views"].to_i, row["live_peak"].to_i, (row["watch_minutes"].to_f / 60).round(1), play_rate(row) ] +
+    [ row["title"], row["start_at"]&.in_time_zone("America/Chicago")&.strftime("%Y-%m-%d %H:%M"), row["sport"], watched_viewers(row),
+      (row["watch_minutes"].to_f / 60).round(1), row["live_peak"].to_i, row["live_views"].to_i + row["vod_views"].to_i, play_rate(row) ] +
       ReportsQuery::EVENT_COLUMNS.keys.flat_map { |key| [ row["#{key}_viewers"].to_i, row["#{key}_views"].to_i ] }
   end
 end

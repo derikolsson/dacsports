@@ -347,6 +347,14 @@ RSpec.describe ReportsQuery do
       row = report.per_event_stats.find { |r| r["id"] == event.id }
       expect([ row["plays"], row["play_tracked_views"] ]).to eq([ 1, 2 ])
     end
+
+    it 'counts a viewer who watched live and then the replay once' do
+      live = create(:event_visit, :live, event: event, started_at: 1.day.ago, first_played_at: 1.day.ago)
+      create(:event_visit, :vod, event: event, session: live.session, started_at: 1.day.ago, first_played_at: 1.day.ago)
+
+      expect(report.summary_stats[:plays]).to include(plays: 2, viewers: 1)
+      expect(report.per_event_stats.find { |r| r["id"] == event.id }["watched_viewers"]).to eq(1)
+    end
   end
 
   describe '#top_pages' do

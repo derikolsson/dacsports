@@ -132,6 +132,7 @@ class ReportsQuery
         COUNT(DISTINCT CASE WHEN ev.event_status = 'live' THEN ev.session_id END) AS live_views,
         COUNT(DISTINCT CASE WHEN ev.event_status = 'vod' THEN s.visitor_id END) AS vod_viewers,
         COUNT(DISTINCT CASE WHEN ev.event_status = 'vod' THEN ev.session_id END) AS vod_views,
+        COUNT(DISTINCT CASE WHEN ev.first_played_at IS NOT NULL THEN s.visitor_id END) AS watched_viewers,
         COUNT(ev.first_played_at) AS plays,
         COUNT(ev.id) FILTER (WHERE ev.created_at >= :play_since) AS play_tracked_views
       FROM event_visits ev
@@ -324,12 +325,14 @@ class ReportsQuery
   # Earlier visits can't say, so they're left out rather than counted as not playing.
   def play_rate
     since = self.class.play_tracking_since
-    return { since: nil, plays: 0, views: 0, pct: nil } unless since
+    return { since: nil, plays: 0, views: 0, viewers: 0, pct: nil } unless since
 
     tracked = scoped_visits.where("event_visits.created_at >= ?", since)
-    plays = tracked.where.not(first_played_at: nil).count
+    played = tracked.where.not(first_played_at: nil)
+    plays = played.count
     views = tracked.count
-    { since: since.to_date, plays: plays, views: views, pct: views.positive? ? (plays * 100.0 / views).round : nil }
+    { since: since.to_date, plays: plays, views: views, viewers: played.distinct.count("sessions.visitor_id"),
+      pct: views.positive? ? (plays * 100.0 / views).round : nil }
   end
 
   def mux_days = start_date.to_date..end_date.to_date
