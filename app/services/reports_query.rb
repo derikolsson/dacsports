@@ -7,11 +7,13 @@ class ReportsQuery
   #                    pre-existing report meant before embeds shared this table)
   #   "partners"       every partner property combined
   #   "embed:https://…" one specific partner property
+  #   "all"            everything: the site and every partner property together
   #
   # Defaulting to on-site matters: without it, existing numbers would silently absorb
   # partner traffic.
   ON_SITE = EventVisit::DEFAULT_SOURCE
   ALL_PARTNERS = "partners".freeze
+  ALL_SOURCES = "all".freeze
 
   # The date range selects viewing that happened in it, for events of any date. It
   # once selected events that aired in it, which silently dropped this month's
@@ -58,6 +60,15 @@ class ReportsQuery
 
   def all_partners?
     source == ALL_PARTNERS
+  end
+
+  def all_sources?
+    source == ALL_SOURCES
+  end
+
+  # Audiences made of several sites, which get a per-site comparison.
+  def combined?
+    all_partners? || all_sources?
   end
 
   # Partner properties that actually have traffic, for the report's picker.
@@ -220,9 +231,9 @@ class ReportsQuery
     }
   end
 
-  # One row per partner property, biggest first, with its share of all partner views.
-  # Only meaningful for the "all partners" audience; each property is its own row
-  # because a viewer can't be recognised from one property to the next.
+  # One row per site, biggest first, with its share of the audience's views. Only
+  # meaningful for a combined audience; each site is its own row because a viewer
+  # can't be recognised from one site to the next.
   def per_partner_stats
     rows = scoped_visits
       .group("event_visits.source")
@@ -240,7 +251,7 @@ class ReportsQuery
     total_views = rows.sum(&:last)
     rows.map do |src, origin, live_users, live_views, vod_users, vod_views, views|
       {
-        source: src, label: origin.presence || "Unattributed",
+        source: src, label: src == ON_SITE ? "dacsports.net" : origin.presence || "Unattributed",
         live_users: live_users, live_views: live_views, vod_users: vod_users, vod_views: vod_views,
         share: total_views.positive? ? (views * 100.0 / total_views).round(1) : 0
       }
@@ -264,20 +275,22 @@ class ReportsQuery
   # wins over the referring site when both are known.
   #
   # On-site, that's how the session arrived; on partner sites, how the viewer reached
-  # the partner page. Visits from before this was recorded are left out.
+  # the partner page. Chosen per visit, so a combined audience mixes both. Visits from
+  # before this was recorded are left out.
   def traffic_sources(limit: 10)
-    on_site = source == ON_SITE
-    referrer = on_site ? "sessions.landing_referrer_host" : "event_visits.host_referrer_origin"
-    utm = on_site ? "sessions" : "event_visits"
-    recorded = on_site ? "sessions.landing_path IS NOT NULL" : "event_visits.page_url IS NOT NULL"
-    label = "COALESCE(#{utm}.utm_source, #{referrer}, '(direct or unknown)')"
+    on_site = "event_visits.source = #{connection.quote(ON_SITE)}"
+    pick = ->(site, partner) { "CASE WHEN #{on_site} THEN #{site} ELSE #{partner} END" }
+    referrer = pick.("sessions.landing_referrer_host", "event_visits.host_referrer_origin")
+    campaign = pick.("sessions.utm_campaign", "event_visits.utm_campaign")
+    label = "COALESCE(#{pick.("sessions.utm_source", "event_visits.utm_source")}, #{referrer}, '(direct or unknown)')"
+    recorded = pick.("sessions.landing_path IS NOT NULL", "event_visits.page_url IS NOT NULL")
 
     scoped_visits
       .where(recorded)
-      .group(Arel.sql(label), "#{utm}.utm_campaign")
+      .group(Arel.sql(label), Arel.sql(campaign))
       .order(Arel.sql("COUNT(DISTINCT event_visits.session_id) DESC"))
       .limit(limit)
-      .pluck(Arel.sql(label), "#{utm}.utm_campaign", Arel.sql("COUNT(DISTINCT event_visits.session_id)"))
+      .pluck(Arel.sql(label), Arel.sql(campaign), Arel.sql("COUNT(DISTINCT event_visits.session_id)"))
       .map { |name, campaign, views| { source: name, campaign: campaign, views: views } }
   end
 
@@ -343,8 +356,13 @@ class ReportsQuery
 
   def mux_days = start_date.to_date..end_date.to_date
 
+  # Views Mux couldn't place in an audience are left out of every one, all sources
+  # included, so it adds up to the site and the partners.
   def mux_audience(model)
-    all_partners? ? model.arel_table[:audience].matches("embed:%") : { audience: source }
+    if all_sources? then model.arel_table[:audience].not_eq(MuxDailyStat::UNKNOWN)
+    elsif all_partners? then model.arel_table[:audience].matches("embed:%")
+    else { audience: source }
+    end
   end
 
   def mux_stats
@@ -355,7 +373,10 @@ class ReportsQuery
   end
 
   def source_predicate
-    all_partners? ? "ev.source <> :on_site" : "ev.source = :source"
+    if all_sources? then "TRUE"
+    elsif all_partners? then "ev.source <> :on_site"
+    else "ev.source = :source"
+    end
   end
 
   def scoped_visits
@@ -365,7 +386,10 @@ class ReportsQuery
     base = base.where(events: { sport: sport }) if sport
     base = base.where(event_id: EventTeam.where(team_id: team_id).select(:event_id)) if team_id
 
-    all_partners? ? base.embedded : base.where(source: source)
+    if all_sources? then base
+    elsif all_partners? then base.embedded
+    else base.where(source: source)
+    end
   end
 
   def calculate_percentages(raw_counts, normalizer)

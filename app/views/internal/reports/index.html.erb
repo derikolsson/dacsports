@@ -43,6 +43,7 @@
           <%= select_tag :source,
                 grouped_options_for_select(
                   [
+                    [ "Everywhere", [ [ "All sources (site and partners)", ReportsQuery::ALL_SOURCES ] ] ],
                     [ "DAC Sports Network", [ [ "DAC Sports Network site", ReportsQuery::ON_SITE ] ] ],
                     [ "Partners", [ [ "All partner sites", ReportsQuery::ALL_PARTNERS ] ] + @partner_options ]
                   ],
@@ -281,17 +282,17 @@
 <% if @partner_stats %>
   <div class="card mb-4">
     <div class="card-header">
-      <h5 class="mb-0">By Partner Site</h5>
+      <h5 class="mb-0"><%= @query.all_sources? ? "By Site" : "By Partner Site" %></h5>
     </div>
     <div class="card-body">
       <% if @partner_stats.empty? %>
-        <p class="text-muted mb-0">No partner viewing in the selected period.</p>
+        <p class="text-muted mb-0">No <%= "partner " unless @query.all_sources? %>viewing in the selected period.</p>
       <% else %>
         <div class="table-responsive">
           <table class="table table-sm table-hover mb-0">
             <thead>
               <tr>
-                <th>Partner site</th>
+                <th><%= @query.all_sources? ? "Site" : "Partner site" %></th>
                 <th class="text-end">Live users</th>
                 <th class="text-end">Live views</th>
                 <th class="text-end">VOD users</th>
@@ -324,7 +325,11 @@
   </div>
   <div class="card-body">
     <p class="text-muted small">
-      <%= @source == ReportsQuery::ON_SITE ? "Where viewers came from when they arrived on dacsports.net." : "Where viewers came from when they arrived on the partner page." %>
+      <%= case @source
+          when ReportsQuery::ON_SITE then "Where viewers came from when they arrived on dacsports.net."
+          when ReportsQuery::ALL_SOURCES then "Where viewers came from when they arrived on dacsports.net or the partner page."
+          else "Where viewers came from when they arrived on the partner page."
+          end %>
       A UTM source is shown when the link had one; otherwise the referring site.
     </p>
     <% if @traffic_sources.empty? %>

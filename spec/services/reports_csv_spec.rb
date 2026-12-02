@@ -45,6 +45,19 @@ RSpec.describe ReportsCsv do
     end
   end
 
+  context 'for a combined audience' do
+    let(:csv) do
+      described_class.new(query, audience: "All sources", summary: query.summary_stats, event_stats: query.per_event_stats,
+                                 site_stats: [ { label: "dacsports.net", live_users: 0, live_views: 0, vod_users: 1, vod_views: 1, share: 100.0 } ])
+    end
+
+    it 'splits the figures by site before the events' do
+      expect(rows).to include([ "Site", "Live users", "Live views", "VOD users", "VOD views", "Share of views" ],
+                              [ "dacsports.net", "0", "0", "1", "1", "100.0%" ])
+      expect(rows.last.first).to eq("Spring Final")
+    end
+  end
+
   it 'names the file after the period and audience' do
     expect(csv.filename).to eq("dsn-viewership-2026-09-01-to-#{Date.current}-dacsports-net.csv")
   end

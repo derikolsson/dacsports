@@ -1,14 +1,16 @@
 require "csv"
 
 # The viewership report as a spreadsheet: a header block saying exactly what was
-# counted, the summary, then one row per event.
+# counted, the summary, the split by site for a combined audience, then one row per
+# event.
 class ReportsCsv
-  def initialize(query, audience:, summary:, event_stats:, team: nil)
+  def initialize(query, audience:, summary:, event_stats:, team: nil, site_stats: nil)
     @query = query
     @audience = audience
     @team = team
     @summary = summary
     @event_stats = event_stats
+    @site_stats = site_stats
   end
 
   def filename
@@ -35,6 +37,11 @@ class ReportsCsv
       csv << [ "Watch time counted from", @summary[:watch][:since] ] if @summary[:watch][:since]&.after?(@query.start_date.to_date)
       csv << [ "Play tracking counted from", play_since ] if play_since&.after?(@query.start_date.to_date)
       csv << []
+      if @site_stats.present?
+        csv << [ "Site", "Live users", "Live views", "VOD users", "VOD views", "Share of views" ]
+        @site_stats.each { |site| csv << site.values_at(:label, :live_users, :live_views, :vod_users, :vod_views).push("#{site[:share]}%") }
+        csv << []
+      end
       csv << event_header
       @event_stats.each { |row| csv << event_row(row) }
     end

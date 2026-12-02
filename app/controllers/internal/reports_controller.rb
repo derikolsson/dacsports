@@ -40,7 +40,7 @@ class Internal::ReportsController < Internal::ApplicationController
       @query.per_event_stats
     end
 
-    if @query.all_partners?
+    if @query.combined?
       @partner_stats = Rails.cache.fetch("#{cache_key}/partners", expires_in: 10.minutes) do
         @query.per_partner_stats
       end
@@ -60,7 +60,7 @@ class Internal::ReportsController < Internal::ApplicationController
       format.html
       format.csv do
         csv = ReportsCsv.new(@query, audience: audience_label, team: @team&.name,
-                                     summary: @summary, event_stats: @event_stats)
+                                     summary: @summary, event_stats: @event_stats, site_stats: @partner_stats)
         send_data csv.to_csv, filename: csv.filename, type: "text/csv"
       end
     end
@@ -72,7 +72,7 @@ class Internal::ReportsController < Internal::ApplicationController
   def parse_source
     requested = params[:source].to_s
     @source =
-      if requested == ReportsQuery::ALL_PARTNERS || @partner_options.to_a.any? { |(_, v)| v == requested }
+      if [ ReportsQuery::ALL_SOURCES, ReportsQuery::ALL_PARTNERS ].include?(requested) || @partner_options.to_a.any? { |(_, v)| v == requested }
         requested
       else
         ReportsQuery::ON_SITE
@@ -83,6 +83,7 @@ class Internal::ReportsController < Internal::ApplicationController
   def audience_label
     case @source
     when ReportsQuery::ON_SITE then "dacsports.net"
+    when ReportsQuery::ALL_SOURCES then "All sources"
     when ReportsQuery::ALL_PARTNERS then "All partner sites"
     else @partner_options.to_a.find { |(_, v)| v == @source }&.first || @source
     end

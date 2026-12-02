@@ -74,6 +74,21 @@ RSpec.describe ReportsQuery do
     end
   end
 
+  describe 'scoped to all sources' do
+    subject(:report) { described_class.new(**range, source: described_class::ALL_SOURCES) }
+
+    it 'combines the site and every partner' do
+      expect(report.summary_stats[:vod]).to eq(users: 2, views: 2)
+      expect(report.device_breakdown.keys).to match_array([ "Desktop", "Phone" ])
+      expect(report.per_event_stats.find { |r| r["id"] == event.id }["vod_viewers"]).to eq(2)
+    end
+
+    it 'compares every site, naming the on-site row' do
+      expect(report.per_partner_stats.map { |r| r[:label] })
+        .to contain_exactly("dacsports.net", "https://northlake.example.edu")
+    end
+  end
+
   # A partner page can feature a game long after it was played. Those views used to be
   # dropped by a 30-day cap, so a partner's report read zero while the rows existed.
   describe 'replay views long after the event' do
@@ -283,6 +298,10 @@ RSpec.describe ReportsQuery do
       expect(described_class.new(**range, source: "partners").summary_stats[:watch][:hours]).to eq(5.0)
     end
 
+    it 'adds the site and partners for all sources, leaving out unplaced views' do
+      expect(described_class.new(**range, source: "all").summary_stats[:watch][:hours]).to eq(8.0)
+    end
+
     it 'narrows to the selected sport' do
       expect(described_class.new(**range, sport: "Baseball").summary_stats[:watch][:hours]).to eq(0)
     end
@@ -392,6 +411,16 @@ RSpec.describe ReportsQuery do
 
       expect(described_class.new(**range, source: described_class::ALL_PARTNERS).traffic_sources)
         .to eq([ { source: "https://www.facebook.com", campaign: nil, views: 1 } ])
+    end
+
+    it 'mixes both kinds of arrival for all sources' do
+      on_site_visit.session.update!(landing_path: "/", landing_referrer_host: "www.google.com")
+      partner_visit.update!(page_url: "https://northlake.example.edu/live", host_referrer_origin: "https://www.facebook.com")
+
+      expect(described_class.new(**range, source: described_class::ALL_SOURCES).traffic_sources).to contain_exactly(
+        { source: "www.google.com", campaign: nil, views: 1 },
+        { source: "https://www.facebook.com", campaign: nil, views: 1 }
+      )
     end
 
     it 'leaves out visits from before sources were recorded' do

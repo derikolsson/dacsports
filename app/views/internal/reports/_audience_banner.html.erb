@@ -2,6 +2,13 @@
 <div class="alert alert-secondary py-2 px-3 mb-3">
   <% if @source == ReportsQuery::ON_SITE %>
     Showing <strong>dacsports.net</strong> only. Partner embeds are excluded.
+  <% elsif @source == ReportsQuery::ALL_SOURCES %>
+    Showing <strong>all sources</strong>: dacsports.net and every partner site combined.
+    <span class="text-muted">
+      A viewer counts once on each site they watched on &mdash; browsers keep each site's
+      storage separate, so the same person cannot be recognised across sites. Treat the
+      combined total as views, not people.
+    </span>
   <% elsif @source == ReportsQuery::ALL_PARTNERS %>
     Showing <strong>all partner sites</strong> combined.
     <span class="text-muted">
