@@ -74,6 +74,52 @@ RSpec.describe "Internal::Reports", type: :request do
     expect(response.body).to include("team_id=#{team.id}")
   end
 
+  it "counts a viewer once in the per-event totals, however many events they watched" do
+    session = create(:session)
+    2.times do |i|
+      event = create(:event, :replay_available, title: "Game #{i}", start_at: 3.days.ago)
+      create(:event_visit, :vod, event: event, session: session, started_at: 1.day.ago)
+    end
+
+    get internal_reports_path
+
+    expect(response.body).to match(%r{<td class="text-end vod group-start">1</td>\s*<td class="text-end vod">2</td>\s*</tr>\s*</tfoot>})
+  end
+
+  it "sorts by play rate rather than by how many plays there were" do
+    small = create(:event, :replay_available, title: "Small Game", start_at: 3.days.ago)
+    big = create(:event, :replay_available, title: "Big Game", start_at: 3.days.ago)
+    create(:event_visit, :vod, event: small, started_at: 1.day.ago, first_played_at: 1.day.ago)
+    2.times { create(:event_visit, :vod, event: big, started_at: 1.day.ago, first_played_at: 1.day.ago) }
+    2.times { create(:event_visit, :vod, event: big, started_at: 1.day.ago) }
+
+    get internal_reports_path(sort: "play_rate", direction: "desc")
+
+    expect(response.body.index("Small Game")).to be < response.body.index("Big Game")
+
+    get internal_reports_path(sort: "play_rate", direction: "asc")
+    expect(response.body.index("Big Game")).to be < response.body.index("Small Game")
+  end
+
+  describe "play tracking callout" do
+    before do
+      event = create(:event, :replay_available, start_at: 3.days.ago)
+      create(:event_visit, :vod, event: event, started_at: 2.days.ago, first_played_at: 2.days.ago)
+    end
+
+    it "warns when the period starts before plays were counted" do
+      get internal_reports_path(start_date: 10.days.ago.to_date, end_date: Date.current)
+
+      expect(response.body).to include("Plays are only counted from #{2.days.ago.strftime("%b %-d, %Y")}.")
+    end
+
+    it "stays quiet when every view in the period could record a play" do
+      get internal_reports_path(start_date: 1.day.ago.to_date, end_date: Date.current)
+
+      expect(response.body).not_to include("Plays are only counted from")
+    end
+  end
+
   it "sorts the per-event table by a column" do
     quiet = create(:event, :replay_available, title: "Quiet Game", start_at: 5.days.ago)
     busy = create(:event, :replay_available, title: "Busy Game", start_at: 4.days.ago)

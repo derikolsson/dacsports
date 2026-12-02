@@ -76,11 +76,60 @@
 
 <%= render "internal/shared/viewers_trend", series: @trend, title: "Viewers over Time" %>
 
+<% play_since = @summary[:plays][:since] %>
+<% if play_since && @start_date.to_date < play_since %>
+  <div class="alert alert-warning small" role="note">
+    <strong>Plays are only counted from <%= play_since.strftime("%b %-d, %Y") %>.</strong>
+    This period starts earlier, so Watched, Play Rate and the per-event play figures leave out the viewing before then.
+    Views and users cover the whole period.
+  </div>
+<% end %>
+
 <h4 class="mb-1">Summary</h4>
 <p class="text-muted small mb-3">
   Users are unique browsers on each site, so one person on a phone and a laptop counts twice, and partner sites can't be matched with each other.
   A view is one viewing session; a session ends after 10 minutes away.
 </p>
+<div class="row mb-4">
+  <div class="col-md-4">
+    <div class="card border-primary">
+      <div class="card-body">
+        <h5 class="card-title mb-0">Watched</h5>
+        <small class="text-muted d-block mb-2">Unique browsers that pressed play, live or replay.</small>
+        <% if play_since %>
+          <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:plays][:viewers]) %></p>
+          <%# A previous period from before play tracking would read as growth. %>
+          <%= period_change(@summary[:plays][:viewers], @previous_summary&.dig(:plays, :viewers)) if @query.previous_period && play_since <= @query.previous_period.start_date.to_date %>
+          <small class="text-muted d-block"><%= number_with_delimiter(@summary[:plays][:plays]) %> plays</small>
+        <% else %>
+          <p class="display-6 mb-1 text-muted">—</p>
+          <small class="text-muted d-block">Play tracking hasn't recorded a play yet.</small>
+        <% end %>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-body">
+        <h5 class="card-title mb-0">Total Users</h5>
+        <small class="text-muted d-block mb-2">Unique browsers that opened any event, live or replay.</small>
+        <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:total][:users]) %></p>
+        <%= period_change(@summary[:total][:users], @previous_summary&.dig(:total, :users)) %>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-body">
+        <h5 class="card-title mb-0">Total Views</h5>
+        <small class="text-muted d-block mb-2">Viewing sessions of any event, live or replay.</small>
+        <p class="display-6 mb-1"><%= number_with_delimiter(@summary[:total][:views]) %></p>
+        <%= period_change(@summary[:total][:views], @previous_summary&.dig(:total, :views)) %>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="row mb-4">
   <div class="col-md-3">
     <div class="card">
@@ -367,15 +416,17 @@
         <table class="table table-bordered table-hover mb-0 event-breakdown-table">
           <colgroup>
             <col class="event-col">
-            <col class="data-col"><col class="data-col"><col class="data-col">
+            <col class="data-col"><col class="data-col"><col class="data-col"><col class="data-col"><col class="data-col">
             <% columns.each do %><col class="data-col"><col class="data-col"><% end %>
           </colgroup>
           <thead>
             <tr>
               <th rowspan="2" class="align-bottom"><%= event_sort_link "Event", "title" %> <small class="fw-normal">· <%= event_sort_link "Aired", "start_at" %></small></th>
-              <th rowspan="2" class="align-bottom text-end" title="Most people watching live at the same moment"><%= event_sort_link "Peak live", "live_peak" %></th>
+              <th rowspan="2" class="align-bottom text-end" title="Unique browsers that pressed play, live or replay"><%= event_sort_link "Watched", "watched_viewers" %></th>
               <th rowspan="2" class="align-bottom text-end" title="How long the video played, from Mux Data"><%= event_sort_link "Watch hours", "watch_minutes" %></th>
-              <th rowspan="2" class="align-bottom text-end" title="Views where the video actually played, since play tracking began"><%= event_sort_link "Play rate", "plays" %></th>
+              <th rowspan="2" class="align-bottom text-end" title="Most people watching live at the same moment"><%= event_sort_link "Peak live", "live_peak" %></th>
+              <th rowspan="2" class="align-bottom text-end" title="Live and replay views together"><%= event_sort_link "Total views", "total_views" %></th>
+              <th rowspan="2" class="align-bottom text-end" title="Views where the video actually played, since play tracking began"><%= event_sort_link "Play rate", "play_rate" %></th>
               <% columns.each do |label, css, _, _| %>
                 <th colspan="2" class="text-center <%= css %> group-start"><%= label %></th>
               <% end %>
@@ -389,7 +440,7 @@
           </thead>
           <tbody data-table-sort-target="body">
             <% @event_stats.each do |event| %>
-              <% sort_values = event.slice("title", "live_peak", "plays", *columns.flat_map { |c| c[2..3] })
+              <% sort_values = event.slice("title", "watched_viewers", "live_peak", "total_views", "play_rate", *columns.flat_map { |c| c[2..3] })
                                     .merge("start_at" => event["start_at"]&.to_i, "watch_minutes" => event["watch_minutes"].to_f) %>
               <tr data-sort-values="<%= sort_values.to_json %>">
                 <td>
@@ -397,9 +448,11 @@
                   <br>
                   <small class="text-muted"><%= event["start_at"]&.in_time_zone("America/Chicago")&.strftime("%b %d %l:%M%P") %><%= " · #{event["sport"]}" if event["sport"].present? %></small>
                 </td>
-                <td class="text-end"><%= number_with_delimiter(event["live_peak"]) %></td>
+                <td class="text-end"><%= event["watched_viewers"] ? number_with_delimiter(event["watched_viewers"]) : "—" %></td>
                 <td class="text-end"><%= number_with_delimiter((event["watch_minutes"].to_f / 60).round(1)) %></td>
-                <td class="text-end"><%= event["play_tracked_views"].positive? ? number_to_percentage(event["plays"] * 100.0 / event["play_tracked_views"], precision: 0) : "—" %></td>
+                <td class="text-end"><%= number_with_delimiter(event["live_peak"]) %></td>
+                <td class="text-end"><%= number_with_delimiter(event["total_views"]) %></td>
+                <td class="text-end"><%= event["play_rate"] ? "#{event["play_rate"]}%" : "—" %></td>
                 <% columns.each do |_, css, viewers, views| %>
                   <td class="text-end <%= css %> group-start"><%= event[viewers] || 0 %></td>
                   <td class="text-end <%= css %>"><%= event[views] || 0 %></td>
@@ -410,11 +463,14 @@
           <tfoot>
             <tr class="fw-semibold">
               <td>Total of <%= pluralize(@event_stats.size, "event") %></td>
-              <td></td>
+              <%# Viewers are the Summary's, each person once; summing rows would count someone once per event. %>
+              <td class="text-end"><%= play_since ? number_with_delimiter(@summary[:plays][:viewers]) : "—" %></td>
               <td class="text-end"><%= number_with_delimiter((@event_stats.sum { |e| e["watch_minutes"].to_f } / 60).round(1)) %></td>
               <td></td>
+              <td class="text-end"><%= number_with_delimiter(@event_stats.sum { |e| e["total_views"] }) %></td>
+              <td class="text-end"><%= @summary[:plays][:pct] ? "#{@summary[:plays][:pct]}%" : "—" %></td>
               <% columns.each do |_, css, viewers, views| %>
-                <td class="text-end <%= css %> group-start"><%= number_with_delimiter(@event_stats.sum { |e| e[viewers].to_i }) %></td>
+                <td class="text-end <%= css %> group-start"><%= number_with_delimiter(@summary[css.to_sym][:users]) %></td>
                 <td class="text-end <%= css %>"><%= number_with_delimiter(@event_stats.sum { |e| e[views].to_i }) %></td>
               <% end %>
             </tr>
@@ -422,7 +478,7 @@
         </table>
       </div>
       <p class="text-muted small mt-2 mb-0">
-        Totals add each event's figures together. Someone who watched two events counts in both rows, so the viewer totals here run higher than the Summary.
+        Views and watch hours add each event's figures together. Viewer totals count each person once, as in the Summary, so they're lower than adding up the rows.
       </p>
     <% end %>
   </div>

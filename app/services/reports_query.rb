@@ -156,6 +156,12 @@ class ReportsQuery
     rows.each do |row|
       row["live_peak"] = peaks.fetch(row["id"], 0)
       row["watch_minutes"] = watched.fetch(row["id"], 0) / 60_000.0
+      row["total_views"] = row["live_views"].to_i + row["vod_views"].to_i
+      # Plays mean nothing for an event with no view since play tracking began, so its
+      # play figures are left unknown rather than reading as nobody watching.
+      tracked = row["play_tracked_views"].to_i
+      row["play_rate"] = tracked.positive? ? (row["plays"].to_i * 100.0 / tracked).round : nil
+      row["watched_viewers"] = nil unless tracked.positive?
     end
   end
 

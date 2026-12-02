@@ -53,22 +53,9 @@ class ReportsCsv
     @play_since = ReportsQuery.play_tracking_since&.to_date
   end
 
-  # Plays out of the views that could record one. Blank when none could, so an
-  # event viewed only before play tracking doesn't read as 0%.
-  def play_rate(row)
-    tracked = row["play_tracked_views"].to_i
-    "#{(row["plays"].to_i * 100.0 / tracked).round}%" if tracked.positive?
-  end
-
-  # Distinct visitors who pressed play. Blank, like the play rate, when no view in the
-  # window could record a play.
-  def watched_viewers(row)
-    row["watched_viewers"].to_i if row["play_tracked_views"].to_i.positive?
-  end
-
   def event_row(row)
-    [ row["title"], row["start_at"]&.in_time_zone("America/Chicago")&.strftime("%Y-%m-%d %H:%M"), row["sport"], watched_viewers(row),
-      (row["watch_minutes"].to_f / 60).round(1), row["live_peak"].to_i, row["live_views"].to_i + row["vod_views"].to_i, play_rate(row) ] +
+    [ row["title"], row["start_at"]&.in_time_zone("America/Chicago")&.strftime("%Y-%m-%d %H:%M"), row["sport"], row["watched_viewers"],
+      (row["watch_minutes"].to_f / 60).round(1), row["live_peak"].to_i, row["total_views"], row["play_rate"] && "#{row["play_rate"]}%" ] +
       ReportsQuery::EVENT_COLUMNS.keys.flat_map { |key| [ row["#{key}_viewers"].to_i, row["#{key}_views"].to_i ] }
   end
 end
