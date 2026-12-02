@@ -151,6 +151,18 @@ RSpec.describe "Internal::Reports", type: :request do
     expect(response.body).to include("By Partner Site", "https://northlake.example.edu", "100.0%")
   end
 
+  it "counts every source unless an audience is chosen" do
+    event = create(:event, :replay_available, start_at: 3.days.ago)
+    create(:event_visit, :vod, event: event, started_at: 1.day.ago)
+    create(:event_visit, :vod, :embedded, event: event, started_at: 1.day.ago)
+
+    get internal_reports_path(format: :csv)
+    expect(CSV.parse(response.body)).to include([ "Audience", "All sources" ], [ "Total", "2", "2" ])
+
+    get internal_reports_path(format: :csv, source: "dsn")
+    expect(CSV.parse(response.body)).to include([ "Audience", "dacsports.net" ], [ "Total", "1", "1" ])
+  end
+
   it "exports every source together, split by site" do
     event = create(:event, :replay_available, title: "Spring Final", start_at: 3.days.ago)
     create(:event_visit, :vod, event: event, started_at: 1.day.ago)

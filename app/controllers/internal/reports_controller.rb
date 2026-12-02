@@ -69,14 +69,11 @@ class Internal::ReportsController < Internal::ApplicationController
   private
 
   # Only an audience we actually know about, so the value cannot be used to probe.
+  # Everything unless one was chosen: the report's first question is total reach.
   def parse_source
     requested = params[:source].to_s
-    @source =
-      if [ ReportsQuery::ALL_SOURCES, ReportsQuery::ALL_PARTNERS ].include?(requested) || @partner_options.to_a.any? { |(_, v)| v == requested }
-        requested
-      else
-        ReportsQuery::ON_SITE
-      end
+    known = [ ReportsQuery::ON_SITE, ReportsQuery::ALL_PARTNERS ] + @partner_options.to_a.map(&:last)
+    @source = known.include?(requested) ? requested : ReportsQuery::ALL_SOURCES
     @audience_label = audience_label
   end
 
