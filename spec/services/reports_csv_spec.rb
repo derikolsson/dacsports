@@ -26,7 +26,22 @@ RSpec.describe ReportsCsv do
   it 'includes the summary and one row per event' do
     expect(rows).to include([ "VOD", "1", "1" ], [ "Total", "", "1" ])
     expect(rows.last).to eq([ "Spring Final", event.start_at.in_time_zone("America/Chicago").strftime("%Y-%m-%d %H:%M"),
-                              "Women's Soccer", "1", "0", "0.5", "0", "0", "0", "0", "1", "1" ])
+                              "Women's Soccer", "1", "0", "0.5", nil, "0", "0", "1", "1" ])
+  end
+
+  it 'leaves out the play tracking note when every view in the window was tracked' do
+    expect(rows.map(&:first)).not_to include("Play tracking counted from")
+  end
+
+  context 'when play tracking began inside the window' do
+    before do
+      create(:event_visit, :vod, event: event, started_at: 1.day.ago, first_played_at: 1.day.ago)
+    end
+
+    it 'reports the play rate and says when tracking began' do
+      expect(rows).to include([ "Play tracking counted from", 1.day.ago.to_date.to_s ])
+      expect(rows.last[6]).to eq("50%")
+    end
   end
 
   it 'names the file after the period and audience' do
